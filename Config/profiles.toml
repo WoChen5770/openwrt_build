@@ -6,6 +6,10 @@ branch = "owrt"
 # 非 x86 的开源无线机型启用 BBR / fq
 network_tuning = true
 
+[sources.rtl9617c]
+repository = "https://github.com/crysister/rtl9617c-immortalwrt.git"
+branch = "master"
+
 [sources.chasey]
 repository = "https://github.com/chasey-dev/immortalwrt-mt798x-rebase.git"
 branch = "25.12"
@@ -92,3 +96,13 @@ display_name = "S20P · MTK"
 hostname = "S20P-MTK"
 source = "chasey"
 config = "Config/SUPERGATEWAY-S20P-MTK.txt"
+
+# Youhua PT1500-H01 2.5G（保留上游板级默认配置）
+[profiles.youhua-pt1500-h01]
+display_name = "Youhua PT1500-H01 2.5G"
+hostname = "YOUHUA-PT1500-H01"
+source = "rtl9617c"
+config = "Config/YOUHUA-PT1500-H01.txt"
+preserve_upstream = true
+wireless = false
+theme = "bootstrap"

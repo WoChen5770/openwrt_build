@@ -225,11 +225,14 @@ def profile_platform(profile, values=None):
 
 def config_for(profile, packages="", private_content=None):
     selections = [serialize_config(PROJECT_CONFIG), (ROOT / profile["config"]).read_text()]
+    if not profile.get("preserve_upstream"):
+        selections.append(package_overrides(packages))
     if private_content is None:
         private = ROOT / "Config/PRIVATE.txt"
-        private_content = private.read_text() if private.is_file() else ""
+        private_content = "" if profile.get("preserve_upstream") else (
+            private.read_text() if private.is_file() else ""
+        )
     selections.append(private_content)
-    selections.append(package_overrides(packages))
     values = merge_config(selections)
     platform = profile_platform(profile)
     if profile_platform(profile, values) != platform:
@@ -284,7 +287,11 @@ def defaults(profile_id=None, specs=None, values=None):
         profile = profiles[profile_id]
         source = specs["sources"][profile["source"]]
         values["hostname"] = profile["hostname"]
-        if source.get("network_tuning") and profile_platform(profile)["target"] != "x86":
+        values["language_zh_cn"] = not profile.get("preserve_upstream", False)
+        platform = profile_platform(profile)
+        values["theme"] = profile.get("theme", values["theme"])
+        values["wireless"] = profile.get("wireless", platform["target"] != "x86")
+        if source.get("network_tuning") and platform["target"] != "x86":
             values["network_tuning"] = True
     return values
 
@@ -470,7 +477,8 @@ def plan(args):
         base_defaults = defaults()
         private = ROOT / "Config/PRIVATE.txt"
         private_content = private.read_text() if private.is_file() else ""
-        configurations = {name: config_for(profile, overrides, private_content)
+        configurations = {name: config_for(profile, overrides,
+                                              "" if profile.get("preserve_upstream") else private_content)
                           for name, profile in profiles.items()}
         known = []
         if args.event == "schedule" or not args.force:
@@ -483,7 +491,8 @@ def plan(args):
         packages = read_toml(ROOT / "Config/packages.toml")
         selected_packages = {
             name: {key: package for key, package in packages.items()
-                   if "all" in package["profiles"] or name in package["profiles"]}
+                   if (name in package["profiles"] or (
+                       "all" in package["profiles"] and not profiles[name].get("preserve_upstream")))}
             for name in profiles}
         source_refs = {profile["source"]: (specs["sources"][profile["source"]]["repository"],
                                           specs["sources"][profile["source"]]["branch"], args.commit)
@@ -520,7 +529,8 @@ def plan(args):
                         ci_hash=code_hash, defaults=defaults(profile_id, specs, base_defaults),
                         config=configurations[profile_id],
                         repository_owner=owner)
-            lock["requested_packages"] = merge_config([private_content, overrides])
+            profile_private = "" if profile.get("preserve_upstream") else private_content
+            lock["requested_packages"] = merge_config([profile_private, overrides])
             if lock["config"].get("PACKAGE_xray-core") == "y":
                 if xray_release is None:
                     xray_release = latest_xray_release()
@@ -666,8 +676,9 @@ def integrate(lock, tree):
             template = template.replace("@" + key + "@", value)
         (target / "Makefile").write_text(template)
     # Maintain the old Rust build fix without unrelated theme/download hacks.
-    for path in (tree / "feeds/packages").glob("*/rust/Makefile"):
-        path.write_text(path.read_text().replace("ci-llvm=true", "ci-llvm=false"))
+    if not lock["profile"].get("preserve_upstream"):
+        for path in (tree / "feeds/packages").glob("*/rust/Makefile"):
+            path.write_text(path.read_text().replace("ci-llvm=true", "ci-llvm=false"))
 
 
 def install_daed_go_toolchain(tree, clone, version):
@@ -970,7 +981,7 @@ def rewrite_mac80211_defaults(content, values):
     return content
 
 
-def apply_defaults(tree, values, vendor=False, wireless_defaults=None):
+def apply_defaults(tree, values, vendor=False, wireless_defaults=None, wireless=True, project_overlay=True):
     generator = tree / "package/base-files/files/bin/config_generate"
     content, count = re.subn(r"192\.168\.\d+\.\d+", values["lan_ip"], generator.read_text())
     if not count:
@@ -985,7 +996,7 @@ def apply_defaults(tree, values, vendor=False, wireless_defaults=None):
         raise ValueError("Fresh network generation guard changed upstream")
     content = content.replace(anchor, anchor + "\ttouch /etc/.project-ipv6-defaults-pending || exit 1\n")
     generator.write_text(content)
-    if vendor and wireless_defaults == "mtwifi-shell":
+    if wireless and vendor and wireless_defaults == "mtwifi-shell":
         path = tree / "package/mtk/applications/mtwifi-cfg/files/mtwifi.sh"
         content = path.read_text()
         for key, value in (("ssid", uci_batch_quote(values["wifi_ssid"])),
@@ -1002,7 +1013,7 @@ def apply_defaults(tree, values, vendor=False, wireless_defaults=None):
             if count != 1:
                 raise ValueError("Vendor shell Wi-Fi " + key + " defaults changed upstream")
         path.write_text(content)
-    elif vendor:
+    elif wireless and vendor:
         path = tree / "package/mtk/applications/mtwifi-cfg-ucode/files/lib/wifi/mtwifi.uc"
         content = path.read_text()
         for anchor, value in ((r'"ssid": defs\.ssid,', '"ssid": ' + json.dumps(values["wifi_ssid"]) + ','),
@@ -1013,26 +1024,28 @@ def apply_defaults(tree, values, vendor=False, wireless_defaults=None):
             if count != 1:
                 raise ValueError("Vendor Wi-Fi defaults changed upstream")
         path.write_text(content)
-    else:
+    elif wireless:
         path = tree / "package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
         path.write_text(rewrite_mac80211_defaults(path.read_text(), values))
     overlay = tree / "files/etc/uci-defaults"
-    overlay.mkdir(parents=True, exist_ok=True)
-    for original in (ROOT / "Scripts/uci-defaults").iterdir():
-        shutil.copy2(original, overlay / original.name)
+    if project_overlay:
+        overlay.mkdir(parents=True, exist_ok=True)
+        for original in (ROOT / "Scripts/uci-defaults").iterdir():
+            shutil.copy2(original, overlay / original.name)
     if values.get("network_tuning"):
         # Boot sysctl applies fq before netifd creates interfaces, not in uci-defaults.
         sysctl = tree / "files/etc/sysctl.d"
         sysctl.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / "Scripts/Files/network-tuning.conf", sysctl / "11-project-network.conf")
-    # Only system settings; never overwrite restored wireless/network configuration.
-    script = "#!/bin/sh\nuci set system.@system[0].hostname=" + shell_quote(values["hostname"]) + "\n"
-    script += "uci set system.@system[0].timezone=" + shell_quote(values["timezone"]) + "\n"
-    script += "uci set system.@system[0].zonename=" + shell_quote(values["zonename"]) + "\nuci commit system\n"
-    script += "uci set luci.main.mediaurlbase=" + shell_quote("/luci-static/" + values["theme"]) + "\nuci commit luci\nexit 0\n"
-    (overlay / "95-project-defaults").write_text(script)
-    for path in overlay.iterdir():
-        path.chmod(0o755)
+    if project_overlay:
+        # Only system settings; never overwrite restored wireless/network configuration.
+        script = "#!/bin/sh\nuci set system.@system[0].hostname=" + shell_quote(values["hostname"]) + "\n"
+        script += "uci set system.@system[0].timezone=" + shell_quote(values["timezone"]) + "\n"
+        script += "uci set system.@system[0].zonename=" + shell_quote(values["zonename"]) + "\nuci commit system\n"
+        script += "uci set luci.main.mediaurlbase=" + shell_quote("/luci-static/" + values["theme"]) + "\nuci commit luci\nexit 0\n"
+        (overlay / "95-project-defaults").write_text(script)
+        for path in overlay.iterdir():
+            path.chmod(0o755)
     password = values.get("root_password_hash")
     if password:
         path = tree / "package/base-files/files/etc/shadow"
@@ -1292,7 +1305,7 @@ def prepare(args):
     integrate(lock, tree)
     identity = build_identity(lock)
     private = ROOT / "Scripts/PRIVATE.sh"
-    if private.is_file():
+    if private.is_file() and not lock["profile"].get("preserve_upstream"):
         print("Applying trusted Scripts/PRIVATE.sh")
         platform = lock["platform"]
         env = {**os.environ, "GITHUB_WORKSPACE": str(ROOT), "WRT_PROFILE": lock["profile_id"],
@@ -1303,14 +1316,19 @@ def prepare(args):
         env.pop("GH_TOKEN", None)
         env.pop("GITHUB_TOKEN", None)
         run("bash", str(private), cwd=tree, env=env)
-    remove_qmodem(tree)
+    preserved = lock["profile"].get("preserve_upstream")
+    if not preserved:
+        remove_qmodem(tree)
     vendor = lock["source"].get("vendor_wireless", False)
-    apply_defaults(tree, lock["defaults"], vendor, lock["source"].get("wireless_defaults"))
+    apply_defaults(tree, lock["defaults"], vendor, lock["source"].get("wireless_defaults"),
+                   lock["defaults"].get("wireless", True), project_overlay=True)
     profile_patches = lock["profile"].get("patches", [])
-    apply_source_patches(tree, profile_patches)
-    apply_ustream_ssl_write_patch(tree)
+    if not preserved:
+        apply_source_patches(tree, profile_patches)
+        apply_ustream_ssl_write_patch(tree)
     apply_kernel_config(tree, lock["profile"])
-    customize_luci(tree, lock["defaults"], identity)
+    if not preserved:
+        customize_luci(tree, lock["defaults"], identity)
     write_json(tree / ".build-identity.json", identity)
     write_json(tree / "files/usr/share/openwrt-build/build-info.json", identity)
     values = lock["config"]
@@ -1350,22 +1368,34 @@ def validate_image_packages(target, profile, profile_id=None, platform=None):
     return manifest
 
 
-def seven_dr_images(target, profile, platform=None):
-    platform = platform or profile_platform(profile)
+def fit_device_images(target, platform, label, recovery_endings=("-initramfs-recovery.itb", "-recovery.itb")):
     images = []
     available = sorted(path for path in target.glob("*.itb") if path.is_file())
     # Final filenames include OpenWrt's squashfs/initramfs prefixes.
     suffixes = {"sysupgrade": ("-squashfs-sysupgrade.itb", "-sysupgrade.itb"),
-                "recovery": ("-initramfs-recovery.itb", "-recovery.itb")}
+                "recovery": tuple(recovery_endings)}
     for kind, endings in suffixes.items():
         candidates = [path for path in available
                       if any(path.name.endswith("-" + platform["device"] + ending) for ending in endings)]
         if len(candidates) != 1:
             matched = ", ".join(path.name for path in candidates) or "none"
             found = ", ".join(path.name for path in available) or "none"
-            raise ValueError(f"Expected one 7DR7299 {kind}.itb image; matched {len(candidates)}: {matched}; available: {found}")
+            raise ValueError(
+                f"Expected one {label} {kind}.itb image; matched {len(candidates)}: {matched}; available: {found}")
         images.extend(candidates)
     return images
+
+
+def seven_dr_images(target, profile, platform=None):
+    platform = platform or profile_platform(profile)
+    return fit_device_images(target, platform, "7DR7299")
+
+
+def youhua_pt1500_h01_images(target, platform):
+    # Upstream Device/Default uses KERNEL_INITRAMFS_SUFFIX := -recovery.itb.
+    # Accept the conventional initramfs spelling too, but require exactly one.
+    return fit_device_images(target, platform, "PT1500-H01",
+                             ("-recovery.itb", "-initramfs-recovery.itb"))
 
 
 def validate_jdcloud_sysupgrade(path, tree, compression="lzma"):
@@ -1445,12 +1475,12 @@ def release_notes(lock, identity=None, config_name="Config-*.txt", manifest=None
     notes += "### 开始使用\n\n| 项目 | 默认设置 |\n| :--- | :--- |\n"
     notes += "| 管理入口 | `" + values["lan_ip"] + "` · HTTP / HTTPS |\n"
     notes += "| 登录 | `root` · " + ("已设密码" if values.get("root_password_hash") else "空密码") + " |\n"
-    notes += "| 界面 | `" + values["theme"] + "` · 简体中文 |\n"
+    notes += "| 界面 | `" + values["theme"] + "`" + (" · 简体中文" if values.get("language_zh_cn") else "") + " |\n"
     notes += "| 主机名 | `" + values["hostname"] + "` |\n"
-    if platform["target"] != "x86":
+    if values.get("wireless", platform["target"] != "x86"):
         notes += "| Wi-Fi | `" + values["wifi_ssid"] + "` · `" + values["wifi_password"] + "` |\n"
     else:
-        notes += "\nx86 无内置无线时不生成热点。\n"
+        notes += "\n本机型无内置无线，不生成热点。\n"
     notes += "\n> 首次登录请修改默认密码。只刷匹配机型与分区的镜像；sysupgrade 不代表适用于原厂首次刷入，勿强刷。\n"
     if manifest:
         summary = manifest_summary(manifest)
@@ -1465,6 +1495,10 @@ def release_notes(lock, identity=None, config_name="Config-*.txt", manifest=None
         compression = profile.get("kernel_compression", "lzma").upper()
         notes += (f"\n> RE-CS-06 适配 2G 大分区，使用 {compression}/FIT 内核并保留上游 7 MiB 内核区域与 eMMC 布局，"
                   "刷入前请确认引导器兼容。\n")
+    if lock["profile_id"] == "youhua-pt1500-h01":
+        notes += ("\n> 仅适用于 Youhua PT1500-H01 2.5G（板号 `youhua,pt1500-h01-2p5g`）。"
+                  "PT1500-H01 与 PT1500-H10 镜像不可混刷；recovery.itb 为恢复镜像，不是原厂首次刷入包。"
+                  "刷入前请用 `sha256sums` 校验，并确认 `sysupgrade -T` 通过。\n")
     if lock["profile_id"].startswith("s20p-"):
         notes += "\n> S20P MTK / MT76 不保证直接互刷。"
         if profile["source"] == "chasey":
@@ -1513,7 +1547,11 @@ def collect(args):
         if len(sysupgrades) != 1:
             raise ValueError("Expected one RE-CS-06 sysupgrade image")
         validate_jdcloud_sysupgrade(sysupgrades[0], tree, profile.get("kernel_compression", "lzma"))
-    fit_images = seven_dr_images(target, profile, platform) if lock["profile_id"].startswith("7dr7299-") else None
+    fit_images = None
+    if lock["profile_id"].startswith("7dr7299-"):
+        fit_images = seven_dr_images(target, profile, platform)
+    elif lock["profile_id"] == "youhua-pt1500-h01":
+        fit_images = youhua_pt1500_h01_images(target, platform)
     if lock["profile_id"] == "s20p-mtk":
         sysupgrades = list(target.glob("*" + platform["device"] + "*sysupgrade*.bin"))
         if len(sysupgrades) != 1:

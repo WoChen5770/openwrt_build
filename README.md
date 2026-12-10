@@ -23,8 +23,11 @@
 | 超级网关S20P · MT76 | 开源无线 · usteer · BBR / fq<br>PassWall（Xray-only）· daed / honk · EasyTier · AdGuard Home | [VIKINGYFY / owrt](https://github.com/VIKINGYFY/immortalwrt/tree/owrt) |
 | 超级网关S20P · MTK | 闭源无线 · HNAT / WARP · TurboACC / eQoS<br>PassWall（Xray-only）· daed / honk · EasyTier · AdGuard Home | [chasey-dev / 25.12](https://github.com/chasey-dev/immortalwrt-mt798x-rebase/tree/25.12) |
 | 京东云无线宝赵云 · JDCloud RE-CS-06 | ath12k · PPE · usteer · BBR / fq<br>PassWall（Xray-only）· daed / honk · EasyTier · AdGuard Home | [VIKINGYFY / owrt](https://github.com/VIKINGYFY/immortalwrt/tree/owrt) |
+| Youhua PT1500-H01 2.5G | RTL9617C · 10G PON · 1×2.5G + 3×GE · 无 Wi-Fi<br>PassWall（仅 Xray）· EasyTier | [crysister / master](https://github.com/crysister/rtl9617c-immortalwrt/tree/master) |
 
 > 赵云（构建选项 `jdcloud-re-cs-06`）适配 2G 大分区，使用 LZMA/FIT 内核并保留上游 7 MiB 内核区域与 eMMC 布局，刷入前请确认引导器兼容。
+
+> H01（构建选项 youhua-pt1500-h01）保留上游板级包与设备定义，使用原生 Bootstrap、无内置 Wi-Fi，仍应用项目默认管理地址、主机名与时区。H01 与 H10 镜像不可混刷，recovery.itb 是恢复镜像而非原厂首次刷入包；刷入前请确认板号及 sysupgrade -T 结果。
 
 ## 默认设置
 
@@ -32,9 +35,9 @@
 | :--- | :--- |
 | 管理入口 | `192.168.123.1` · HTTP / HTTPS |
 | 管理账号 | `root` · 默认空密码 |
-| Wi-Fi | `ImmortalWrt` · 密码 `12345678` · 国家代码 `US` · 5GHz 默认 160MHz（设备支持时） |
+| Wi-Fi | 无线机型：`ImmortalWrt` · 密码 `12345678` · 国家代码 `US` · 5GHz 默认 160MHz（设备支持时）；H01 无内置无线 |
 | 组网与漫游 | usteer · 802.11k/v/r |
-| 界面 | Vantage（默认）· Dashboard 可选 · 简体中文 |
+| 界面 | Vantage（无线机型默认）· Dashboard 可选 · H01 使用原生 Bootstrap · 简体中文（H01 不额外添加语言包） |
 | 时区 | Asia/Shanghai |
 
 
