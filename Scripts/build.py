@@ -325,8 +325,6 @@ def firmware_fingerprint(lock, shared_inputs):
     paths = list(lock["profile"].get("patches", []))
     if lock["defaults"].get("network_tuning"):
         paths.append("Scripts/Files/network-tuning.conf")
-    if any(package["mode"] == "honk" for package in lock["packages"].values()):
-        paths.append("Scripts/Honk.sh")
     if "xray" in lock:
         paths.append("Scripts/Makefiles/xray-core-prebuilt.mk")
 
@@ -616,18 +614,48 @@ def remove_packages(tree, names):
                 dirs.remove(name)
 
 
+def install_linux66_honk_stage(package, tree, profile_id):
+    compat = package.get("linux66")
+    if not compat or profile_id not in compat.get("profiles", []):
+        return
+    repository = package["repository"]
+    prefix = "https://github.com/"
+    slug = repository.removeprefix(prefix).removesuffix(".git")
+    release = compat["release"]
+    core_commit = compat["core_commit"]
+    arch = compat["arch"]
+    asset = compat["asset"]
+    digest = compat["sha256"]
+    arch_suffix = {"x86_64": "X86_64", "aarch64": "AARCH64", "armv7": "ARMV7"}.get(arch)
+    if not repository.startswith(prefix) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", slug):
+        raise ValueError("honk: invalid GitHub compatibility repository")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", release):
+        raise ValueError("honk: invalid Linux 6.6 release tag")
+    if not SHA.fullmatch(core_commit):
+        raise ValueError("honk: invalid Linux 6.6 core commit")
+    if arch_suffix is None:
+        raise ValueError("honk: unsupported Linux 6.6 compatibility architecture")
+    if Path(asset).name != asset or not re.fullmatch(r"[A-Za-z0-9._-]+\.tar\.gz", asset):
+        raise ValueError("honk: invalid Linux 6.6 core asset")
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ValueError("honk: invalid Linux 6.6 core SHA256")
+    package_dir = tree / "package/honk"
+    if not (package_dir / "Makefile").is_file():
+        raise ValueError("honk: integrated recipe is missing")
+    stage = (
+        "# Generated from Config/packages.toml for the Linux 6.6 compatibility lane.\n"
+        "PKG_SOURCE_URL:=https://github.com/" + slug + "/releases/download/" + release + "/\n"
+        "HONK_CORE_LANE:=linux66\n"
+        "CORE_COMMIT:=" + core_commit + "\n"
+        "HONK_ASSET_" + arch_suffix + ":=" + asset + "\n"
+        "HONK_HASH_" + arch_suffix + ":=" + digest + "\n"
+    )
+    (package_dir / "generated-stage.mk").write_text(stage)
+
+
 def integrate(lock, tree):
-    env = {**os.environ, "GITHUB_WORKSPACE": str(ROOT), "WRT_PROFILE": lock["profile_id"]}
-    special_packages = {
-        "honk": ("Honk.sh", "HONK_COMMIT"),
-    }
     for name, package in lock["packages"].items():
         mode = package["mode"]
-        if mode in special_packages:
-            script, commit_env = special_packages[mode]
-            env[commit_env] = package["commit"]
-            run("bash", str(ROOT / "Scripts" / script), cwd=tree, env=env)
-            continue
         with tempfile.TemporaryDirectory(prefix="owrt-package-") as temporary:
             clone = Path(temporary) / "source"
             checkout(package["repository"], package["commit"], clone)
@@ -658,6 +686,7 @@ def integrate(lock, tree):
             else:
                 for directory in dirs:
                     shutil.copytree(clone / directory, tree / "package" / directory, ignore=shutil.ignore_patterns(".git", ".github"))
+            install_linux66_honk_stage(package, tree, lock["profile_id"])
     if "golang-daed" in lock["packages"]:
         use_daed_go_toolchain(tree, lock["packages"]["golang-daed"]["version"])
     if "luci-app-adguardhome" in lock["packages"]:
