@@ -1,0 +1,15 @@
+Use LZMA-compressed FIT for the G7615 flash kernel. The upstream gzip kernel
+exceeds the device's 8 MiB kernel slot once the requested proxy, BTF and LuCI
+packages are included, while the initramfs remains gzip-compressed for RAM boot.
+
+--- a/target/linux/zte/image/pon-onus.mk
++++ b/target/linux/zte/image/pon-onus.mk
+@@ -99,7 +99,7 @@ define Device/zte_g7615
+   DEVICE_DTS := zx279132-zte-g7615
+   DEVICE_DTS_CONFIG := conf@132SG
+   KERNEL_INITRAMFS = kernel-bin | gzip | fit-64bit gzip $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb with-initrd
+-  KERNEL = kernel-bin | gzip | fit-64bit gzip $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb
++  KERNEL = kernel-bin | lzma | fit-64bit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb
+   DEVICE_PACKAGES += \
+ 	kmod-mt7915e \
+ 	kmod-mt7916-firmware \

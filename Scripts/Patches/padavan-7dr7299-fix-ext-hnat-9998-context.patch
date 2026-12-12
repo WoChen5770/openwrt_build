@@ -1,0 +1,43 @@
+--- a/target/linux/mediatek/patches-6.6/9998-dsa.patch
++++ b/target/linux/mediatek/patches-6.6/9998-dsa.patch
+@@ -1,32 +1,25 @@
+ --- a/drivers/net/ethernet/mediatek/mtk_eth_soc.c
+ +++ b/drivers/net/ethernet/mediatek/mtk_eth_soc.c
+-@@ -40,7 +40,8 @@
+- #include "mtk_eth_reset.h"
++@@ -41,6 +41,8 @@
+  #include "mtk_hnat/nf_hnat_mtk.h"
+  #endif
+--
++ 
+ +struct net_device *ppd_dev;
+ +EXPORT_SYMBOL(ppd_dev);
+  static int mtk_msg_level = -1;
+  module_param_named(msg_level, mtk_msg_level, int, 0);
+  MODULE_PARM_DESC(msg_level, "Message level (-1=defaults,0=none,...,16=all)");
+-@@ -2489,11 +2490,11 @@ static int mtk_poll_rx(struct napi_struc
+- 		}
+- 
++@@ -2491,8 +2493,8 @@ static int mtk_poll_rx(struct napi_struct *napi, int budget,
++ 		sent_ppd = 0;
+  		if ( (mac == 4) || ((FIELD_GET(MTK_RXD5_PPE_CPU_REASON, trxd.rxd5)) == HIT_BIND_FORCE_TO_CPU)) 
+--			
+--		{
++ 		{
+ -			mac = 1;
+-+			{
+  			sent_ppd = 1;
+--		}
+-+			mac =0;
+-+			}
+-+
+++			mac = 0;
++ 		}
+  
+  		if (unlikely(mac < 0 || mac >= MTK_MAX_DEVS ||
+- 			     !eth->netdev[mac]))
+-@@ -2656,9 +2657,9 @@ static int mtk_poll_rx(struct napi_struc
++@@ -2656,9 +2658,9 @@ static int mtk_poll_rx(struct napi_struct *napi, int budget,
+  			hw_lro_flush_stats_update(ring->ring_no, &trxd);
+  		}
+  

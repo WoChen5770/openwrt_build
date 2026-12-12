@@ -1,6 +1,7 @@
 # 源码与机型
 
 [sources.viking]
+adaptations = ["rust-host", "ustream-ssl", "luci-version"]
 repository = "https://github.com/VIKINGYFY/immortalwrt.git"
 branch = "owrt"
 # 非 x86 的开源无线机型启用 BBR / fq
@@ -10,13 +11,21 @@ network_tuning = true
 repository = "https://github.com/crysister/rtl9617c-immortalwrt.git"
 branch = "master"
 
+[sources.zwrt]
+repository = "https://github.com/fxfall/ZWRT.git"
+branch = "next"
+# ZTE 目标使用原生 mac80211，非 x86 机型启用 BBR / fq
+network_tuning = true
+
 [sources.chasey]
+adaptations = ["rust-host", "ustream-ssl", "luci-version"]
 repository = "https://github.com/chasey-dev/immortalwrt-mt798x-rebase.git"
 branch = "25.12"
 # 厂商无线默认值和 daed / honk 服务处理
 vendor_wireless = true
 
 [sources.padavan-7dr7299]
+adaptations = ["rust-host", "ustream-ssl", "luci-version"]
 repository = "https://github.com/padavanonly/immortalwrt-mt798x-6.6.git"
 branch = "mt798x-mt799x-6.6-mtwifi"
 # 7DR7299 MTK 使用 shell 版厂商无线默认值
@@ -25,10 +34,26 @@ wireless_defaults = "mtwifi-shell"
 
 # 7DR7299 开源版
 [profiles.7dr7299-mt76]
+release_warning = "仅适用于 TP-Link TL-7DR7299 v1。MT76 / MTK 的引导器及分区布局需分别核对，不保证直接互刷。sysupgrade.itb 用于匹配布局的 OpenWrt 升级；recovery.itb 为恢复镜像，不是原厂首次刷入包；不发布引导器。"
+image_check = "fit-pair"
 display_name = "TP-Link TL-7DR7299 v1 · MT76"
 hostname = "7DR7299-MT76"
 source = "viking"
-config = "Config/TPLINK-7DR7299-MT76.txt"
+config = "Config/devices/TPLINK-7DR7299-MT76.config"
+# 上游将这些引导链组件作为设备默认构建目标，但不会进入 rootfs manifest。
+baseline_ignore = [
+  "trusted-firmware-a-mt7981-ram-ddr3",
+  "trusted-firmware-a-mt7981-ram-ddr4",
+  "trusted-firmware-a-mt7986-ram-ddr3",
+  "trusted-firmware-a-mt7986-ram-ddr4",
+  "trusted-firmware-a-mt7987-ram-comb",
+  "trusted-firmware-a-mt7988-ram-comb",
+  "trusted-firmware-a-mt7988-ram-ddr3",
+  "trusted-firmware-a-mt7988-ram-ddr4",
+  "trusted-firmware-a-mt7988-tplink-tl-7dr7299-comb",
+  "u-boot-mt7988_tplink_tl-7dr7299-v1",
+]
+features = ["zh-cn", "maofan", "ccache", "roaming", "bbr", "ui", "proxy", "bpf", "tunnel"]
 
 [profiles.7dr7299-mt76.kernel_config]
 path = "target/linux/mediatek/filogic/config-6.18"
@@ -40,11 +65,22 @@ NET_SCH_BPF = "y"
 
 # 7DR7299 闭源版
 [profiles.7dr7299-mtk]
+release_warning = "仅适用于 TP-Link TL-7DR7299 v1。MT76 / MTK 的引导器及分区布局需分别核对，不保证直接互刷。sysupgrade.itb 用于匹配布局的 OpenWrt 升级；recovery.itb 为恢复镜像，不是原厂首次刷入包；不发布引导器。闭源版不集成 Mesh / usteer；HNAT / WARP 相关功能使用前需验证兼容性。"
+image_check = "fit-pair"
 display_name = "TP-Link TL-7DR7299 v1 · MTK"
 hostname = "7DR7299-MTK"
 source = "padavan-7dr7299"
-config = "Config/TPLINK-7DR7299-MTK.txt"
-patches = ["Scripts/Patches/mt-wifi7-ac-num.patch"]
+config = "Config/devices/TPLINK-7DR7299-MTK.config"
+# 上游 target 保留的默认项无配方或不属于该平台；闭源驱动固件由 kmod-mt7992 / mt_hwifi 提供。
+baseline_ignore = ["kmod-mt7992-firmware", "kmod-crypto-hw-safexcel", "trusted-firmware-a-mt7988-ram-comb"]
+# 上游默认 wpad 与闭源 MTK 无线栈冲突，由厂商无线组件接管。
+remove = ["wpad-openssl"]
+features = ["zh-cn", "maofan", "ccache", "ui", "proxy", "bpf", "tunnel"]
+patches = [
+  "Scripts/Patches/padavan-7dr7299-fix-ext-hnat-context.patch",
+  "Scripts/Patches/padavan-7dr7299-fix-ext-hnat-9998-context.patch",
+  "Scripts/Patches/mt-wifi7-ac-num.patch",
+]
 
 [profiles.7dr7299-mtk.kernel_config]
 path = "target/linux/mediatek/filogic_a73/config-6.6"
@@ -59,28 +95,59 @@ NET_SCH_BPF = "y"
 display_name = "Xiaomi BE6500"
 hostname = "XIAOMI-BE6500"
 source = "viking"
-config = "Config/XIAOMI-BE6500.txt"
+config = "Config/devices/XIAOMI-BE6500.config"
+features = ["zh-cn", "maofan", "ccache", "roaming", "bbr", "ui"]
 
 # 腾达 BE12 Pro
 [profiles.tenda-be12-pro]
 display_name = "Tenda BE12 Pro"
 hostname = "TENDA-BE12-PRO"
 source = "viking"
-config = "Config/TENDA-BE12-PRO.txt"
+config = "Config/devices/TENDA-BE12-PRO.config"
+# 上游将这些引导链组件作为设备默认构建目标，但不会进入 rootfs manifest。
+baseline_ignore = [
+  "trusted-firmware-a-mt7981-ram-ddr3",
+  "trusted-firmware-a-mt7981-ram-ddr4",
+  "trusted-firmware-a-mt7986-ram-ddr3",
+  "trusted-firmware-a-mt7986-ram-ddr4",
+  "trusted-firmware-a-mt7987-ram-comb",
+  "trusted-firmware-a-mt7988-ram-comb",
+  "trusted-firmware-a-mt7988-ram-ddr3",
+  "trusted-firmware-a-mt7988-ram-ddr4",
+]
+features = ["zh-cn", "maofan", "ccache", "roaming", "bbr", "ui"]
 
 # S20P 开源版
 [profiles.s20p-mt76]
+release_warning = "S20P MTK / MT76 不保证直接互刷。"
 display_name = "S20P · MT76"
 hostname = "S20P-MT76"
 source = "viking"
-config = "Config/SUPERGATEWAY-S20P-MT76.txt"
+config = "Config/devices/SUPERGATEWAY-S20P-MT76.config"
+# 上游将这些引导链组件作为设备默认构建目标，但不会进入 rootfs manifest。
+baseline_ignore = [
+  "trusted-firmware-a-mt7981-ram-ddr3",
+  "trusted-firmware-a-mt7981-ram-ddr4",
+  "trusted-firmware-a-mt7986-ram-ddr3",
+  "trusted-firmware-a-mt7986-ram-ddr4",
+  "trusted-firmware-a-mt7987-ram-comb",
+  "trusted-firmware-a-mt7988-ram-comb",
+  "trusted-firmware-a-mt7988-ram-ddr3",
+  "trusted-firmware-a-mt7988-ram-ddr4",
+]
+features = ["zh-cn", "maofan", "ccache", "roaming", "bbr", "ui", "proxy", "bpf", "tunnel"]
 
 # 京东云无线宝赵云
 [profiles.jdcloud-re-cs-06]
+release_warning = "RE-CS-06 适配 2G 大分区，使用 {compression}/FIT 内核并保留上游 7 MiB 内核区域与 eMMC 布局，刷入前请确认引导器兼容。"
+image_check = "emmc-fit"
+kernel_compression = "lzma"
+compression_patches = { lzma = "Scripts/Patches/jdcloud-re-cs-06-lzma-kernel.patch", gzip = "" }
 display_name = "JDCloud RE-CS-06"
 hostname = "JDCLOUD-RE-CS-06"
 source = "viking"
-config = "Config/JDCLOUD-RE-CS-06.txt"
+config = "Config/devices/JDCLOUD-RE-CS-06.config"
+features = ["zh-cn", "maofan", "ccache", "roaming", "bbr", "ui", "proxy", "bpf", "tunnel"]
 patches = ["Scripts/Patches/jdcloud-re-cs-06-emmc-mac-nvmem.patch"]
 
 # x86 软路由
@@ -88,21 +155,60 @@ patches = ["Scripts/Patches/jdcloud-re-cs-06-emmc-mac-nvmem.patch"]
 display_name = "x86-64"
 hostname = "X86"
 source = "viking"
-config = "Config/X86.txt"
+config = "Config/devices/X86.config"
+# 上游 x86 target 误声明了仅支持 ARM 的 cpufreq 默认项。
+baseline_ignore = ["cpufreq"]
+features = ["zh-cn", "maofan", "ccache", "bbr", "ui", "proxy", "bpf", "tunnel"]
 
 # S20P 闭源版
 [profiles.s20p-mtk]
+release_warning = "S20P MTK / MT76 不保证直接互刷。HNAT / WARP 与透明代理需验证兼容性。"
+image_check = "mtwifi-sysupgrade"
 display_name = "S20P · MTK"
 hostname = "S20P-MTK"
 source = "chasey"
-config = "Config/SUPERGATEWAY-S20P-MTK.txt"
+config = "Config/devices/SUPERGATEWAY-S20P-MTK.config"
+# 代理栈使用 ip-full；移除厂商默认的 ip-tiny 以避免 APK 世界依赖冲突。
+remove = ["ip-tiny"]
+# 上游将这些引导链组件作为设备默认构建目标，但不会进入 rootfs manifest。
+baseline_ignore = [
+  "trusted-firmware-a-mt7981-ram-ddr3",
+  "trusted-firmware-a-mt7981-ram-ddr4",
+  "trusted-firmware-a-mt7986-ram-ddr3",
+  "trusted-firmware-a-mt7986-ram-ddr4",
+  "trusted-firmware-a-mt7987-ram-comb",
+  "trusted-firmware-a-mt7988-ram-comb",
+  "trusted-firmware-a-mt7988-ram-ddr3",
+  "trusted-firmware-a-mt7988-ram-ddr4",
+]
+features = ["zh-cn", "maofan", "ccache", "ui", "proxy", "bpf", "tunnel"]
 
 # Youhua PT1500-H01 2.5G（保留上游板级默认配置）
 [profiles.youhua-pt1500-h01]
+release_warning = "仅适用于 Youhua PT1500-H01 2.5G（板号 `youhua,pt1500-h01-2p5g`）。PT1500-H01 与 PT1500-H10 镜像不可混刷；recovery.itb 为恢复镜像，不是原厂首次刷入包。刷入前请用 `sha256sums` 校验，并确认 `sysupgrade -T` 通过。"
+image_check = "fit-pair"
 display_name = "Youhua PT1500-H01 2.5G"
 hostname = "YOUHUA-PT1500-H01"
 source = "rtl9617c"
-config = "Config/YOUHUA-PT1500-H01.txt"
-preserve_upstream = true
+config = "Config/devices/YOUHUA-PT1500-H01.config"
+# 代理栈：PassWall（Xray）· daed / honk · EasyTier · AdGuard Home
+features = ["zh-cn", "maofan", "ccache", "proxy", "bpf", "tunnel"]
+rust_targets = ["aarch64-unknown-linux-musl"]
+# 设备默认提供底层包；管理页是本项目明确要求的补充，不假设 feed 全部默认启用。
+baseline_required = ["omcproxy", "rtl9617c-pon-control", "rtl9617c-pe-offload"]
+protect = ["omcproxy", "rtl9617c-pon-control", "rtl9617c-pe-offload", "luci-app-rtl9617c-pon", "luci-app-rtl9617c-pe"]
 wireless = false
-theme = "bootstrap"
+
+# ZTE ZXHN G7615 v1
+[profiles.zte-g7615]
+release_warning = "仅适用于 ZTE ZXHN G7615 v1（DTS `zx279132-zte-g7615`；兼容 `zte,g7615` / `zte,g7615-cu` / `zte,g7615-ct`）。上游当前以 64-bit FIT initramfs 通过 TTL/TFTP 内存引导验证；持久化 sysupgrade 使用 {compression}/FIT 压缩内核，CU / CT 分区方案尚未最终定型，刷入前请核对上游文档和分区，不要将 sysupgrade 当作原厂首次刷入包。"
+display_name = "ZTE ZXHN G7615 v1"
+hostname = "ZTE-G7615"
+source = "zwrt"
+config = "Config/devices/ZTE-G7615.config"
+kernel_compression = "lzma"
+compression_patches = { lzma = "Scripts/Patches/zwrt-zte-g7615-lzma-kernel.patch", gzip = "" }
+patches = ["Scripts/Patches/zwrt-mac80211-trace-strscpy.patch"]
+# 代理栈：PassWall（Xray）· daed / honk · EasyTier · AdGuard Home
+# Linux 7.3 + mac80211 backport 下 batman-adv 尚不兼容；该机型不启用 roaming。
+features = ["zh-cn", "maofan", "ccache", "bbr", "ui", "proxy", "bpf", "tunnel"]

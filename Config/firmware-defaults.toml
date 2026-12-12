@@ -21,9 +21,6 @@ wifi_5g_width = 160
 # 关闭无线
 wifi_disabled = false
 
-# 界面主题
-theme = "vantage"
-
 # 时区规则
 timezone = "CST-8"
 
@@ -32,3 +29,10 @@ zonename = "Asia/Shanghai"
 
 # 管理密码哈希；留空不修改
 root_password_hash = ""
+
+# 仅启用显式列出的启动脚本；保留上游 IPv6、ULA、硬件卸载及监听策略。
+uci_scripts = []
+
+[feature_defaults.maofan]
+theme = "maofan"
+uci_scripts = ["96-maofan-collector"]

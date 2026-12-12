@@ -13,9 +13,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Validate script syntax
+      - name: Validate profiles and scripts
         run: |
-          python3 -m py_compile Scripts/*.py
+          python3 -m compileall -q Scripts
+          python3 Scripts/build.py check
+          for script in Scripts/uci-defaults/*; do sh -n "$script"; done
           while IFS= read -r script; do bash -n "$script"; done < <(find Scripts -name '*.sh' -type f)
       - name: Validate GitHub Actions syntax
         env:

@@ -8,7 +8,7 @@ on:
         description: 编译机型
         type: choice
         default: all
-        options: [all, xiaomi-be6500, tenda-be12-pro, s20p-mt76, s20p-mtk, jdcloud-re-cs-06, x86-64, 7dr7299-mt76, 7dr7299-mtk, youhua-pt1500-h01]
+        options: [all, xiaomi-be6500, tenda-be12-pro, s20p-mt76, s20p-mtk, jdcloud-re-cs-06, x86-64, 7dr7299-mt76, 7dr7299-mtk, youhua-pt1500-h01, zte-g7615]
       source_commit:
         description: 可选上游完整提交 SHA（仅单机型）
         type: string
@@ -19,10 +19,6 @@ on:
         default: ''
       force:
         description: 即使源码与配置未变也重新编译
-        type: boolean
-        default: true
-      publish:
-        description: 成功后发布 GitHub Release
         type: boolean
         default: true
       validate_only:
@@ -50,7 +46,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Lock upstream, feeds and plugins
+      - name: Lock upstream, feeds and plugin candidates
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
@@ -60,7 +56,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           PACKAGES: ${{ inputs.packages }}
         run: |
-          args=(--profile "$PROFILE" --event "$EVENT_NAME" --packages "$PACKAGES" --github-output "$GITHUB_OUTPUT")
+          args=(--profile "$PROFILE" --event "$EVENT_NAME" --packages="$PACKAGES" --github-output "$GITHUB_OUTPUT")
           if [[ -n "$SOURCE_COMMIT" ]]; then args+=(--commit "$SOURCE_COMMIT"); fi
           if [[ "$FORCE" == true ]]; then args+=(--force); fi
           python3 Scripts/build.py plan "${args[@]}"
@@ -74,9 +70,9 @@ jobs:
           retention-days: 14
           if-no-files-found: error
   compile:
-    name: ${{ matrix.profile }} / ${{ matrix.kernel_compression }} / compile
+    name: ${{ matrix.profile }} / ${{ matrix.kernel_compression }} / ${{ inputs.validate_only && 'validate' || 'compile' }}
     needs: plan
-    if: needs.plan.outputs.has_builds == 'true' && inputs.validate_only != true
+    if: needs.plan.outputs.has_builds == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     permissions:
@@ -87,7 +83,7 @@ jobs:
       max-parallel: ${{ fromJSON(needs.plan.outputs.max_parallel) }}
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     concurrency:
-      group: ${{ matrix.concurrency_group }}
+      group: ${{ inputs.validate_only && 'validate-' || '' }}${{ matrix.concurrency_group }}
       cancel-in-progress: false
     defaults:
       run:
@@ -101,12 +97,12 @@ jobs:
       FIRMWARE_PROFILE: ${{ matrix.profile }}
       SOURCE_COMMIT: ${{ matrix.source_commit }}
       FINGERPRINT: ${{ matrix.fingerprint }}
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - name: Set ccache location
+        if: matrix.ccache_enabled
         # Both upstream rules.mk files use TOPDIR/.ccache by default.
         run: echo "CCACHE_DIR=$SOURCE_DIR/.ccache" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -117,13 +113,14 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ github.run_id }}
       - name: Install build dependencies
-        run: bash Scripts/install-dependencies.sh
+        run: bash Scripts/install-dependencies.sh ".state/$FIRMWARE_PROFILE.json"
       - name: Checkout locked source
         run: |
           python3 Scripts/build.py checkout --source "$SOURCE_DIR" --lock ".state/$FIRMWARE_PROFILE.json" \
             --commit "$SOURCE_COMMIT" --fingerprint "$FINGERPRINT"
           df -h .
       - name: Restore compiler cache
+        if: inputs.validate_only != true && matrix.ccache_enabled
         id: build-cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -131,22 +128,24 @@ jobs:
           key: ccache-v2-${{ runner.os }}-ubuntu24-${{ matrix.ccache_group }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ccache-v2-${{ runner.os }}-ubuntu24-${{ matrix.ccache_group }}-
       - name: Configure compiler cache
+        if: inputs.validate_only != true && matrix.ccache_enabled
         run: |
           mkdir -p "$CCACHE_DIR"
           ccache --max-size="$CCACHE_MAXSIZE"
           ccache --zero-stats
           ccache -p | grep -E 'max_size|max_files|compression' || true
-      - name: Integrate plugins and verify defconfig
+      - name: Capture upstream defaults, lock missing plugins and verify defconfig
         run: |
           set -euo pipefail
           mkdir -p logs
           python3 Scripts/build.py prepare --source "$SOURCE_DIR" --lock ".state/$FIRMWARE_PROFILE.json" 2>&1 | tee logs/prepare.log
       - name: Identify installed caches from expanded configuration
+        if: inputs.validate_only != true
         id: cache-plan
         run: python3 Scripts/build.py cache-plan --source "$SOURCE_DIR" --lock ".state/$FIRMWARE_PROFILE.json" --github-output "$GITHUB_OUTPUT"
       - name: Restore host and toolchain cache
         id: toolchain-cache
-        if: steps.cache-plan.outputs.enabled == 'true'
+        if: inputs.validate_only != true && (steps.cache-plan.outputs.enabled == 'true')
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
@@ -155,24 +154,26 @@ jobs:
           key: ${{ steps.cache-plan.outputs.toolchain_key }}
       - name: Restore package host tools cache
         id: hostpkg-cache
-        if: steps.cache-plan.outputs.enabled == 'true'
+        if: inputs.validate_only != true && (steps.cache-plan.outputs.enabled == 'true')
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.SOURCE_DIR }}/staging_dir/hostpkg
           key: ${{ steps.cache-plan.outputs.hostpkg_key }}
       - name: Refresh restored installed tools without reusing target outputs
-        if: steps.toolchain-cache.outputs.cache-hit == 'true' || steps.hostpkg-cache.outputs.cache-hit == 'true'
+        if: inputs.validate_only != true && (steps.toolchain-cache.outputs.cache-hit == 'true' || steps.hostpkg-cache.outputs.cache-hit == 'true')
         run: python3 Scripts/build.py cache-refresh --source "$SOURCE_DIR"
       - name: Compile with serial diagnostic retry
+        if: inputs.validate_only != true
         id: compile
         run: bash Scripts/compile.sh "$SOURCE_DIR" "$GITHUB_WORKSPACE/logs"
       - name: Collect firmware and provenance
+        if: inputs.validate_only != true
         id: collect
         run: |
           set -euo pipefail
           python3 Scripts/build.py collect --source "$SOURCE_DIR" --lock ".state/$FIRMWARE_PROFILE.json" --output-dir out 2>&1 | tee logs/collect.log
       - name: Preserve images for failed collection diagnostics
-        if: failure() && steps.compile.outcome == 'success' && steps.collect.outcome == 'failure'
+        if: inputs.validate_only != true && (failure() && steps.compile.outcome == 'success' && steps.collect.outcome == 'failure')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: diagnostic-images-${{ matrix.profile }}-${{ github.run_attempt }}
@@ -185,6 +186,7 @@ jobs:
           retention-days: ${{ needs.plan.outputs.retention_days }}
           if-no-files-found: warn
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.validate_only != true
         id: firmware-artifact
         with:
           name: firmware-${{ matrix.profile }}-${{ github.run_attempt }}
@@ -192,14 +194,14 @@ jobs:
           retention-days: ${{ needs.plan.outputs.retention_days }}
           if-no-files-found: error
       - name: Save successful compiler cache
-        if: matrix.ccache_write
+        if: inputs.validate_only != true && (matrix.ccache_write)
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.CCACHE_DIR }}
           key: ${{ steps.build-cache.outputs.cache-primary-key }}
       - name: Save successful host and toolchain cache
-        if: steps.cache-plan.outputs.enabled == 'true' && steps.toolchain-cache.outputs.cache-hit != 'true'
+        if: inputs.validate_only != true && (steps.cache-plan.outputs.enabled == 'true' && steps.toolchain-cache.outputs.cache-hit != 'true')
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -208,7 +210,7 @@ jobs:
             ${{ env.SOURCE_DIR }}/staging_dir/toolchain-*
           key: ${{ steps.cache-plan.outputs.toolchain_key }}
       - name: Save successful package host tools cache
-        if: steps.cache-plan.outputs.enabled == 'true' && steps.hostpkg-cache.outputs.cache-hit != 'true'
+        if: inputs.validate_only != true && (steps.cache-plan.outputs.enabled == 'true' && steps.hostpkg-cache.outputs.cache-hit != 'true')
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -233,72 +235,6 @@ jobs:
           include-hidden-files: true
           retention-days: ${{ needs.plan.outputs.retention_days }}
 
-  validate:
-    name: ${{ matrix.profile }} / validate
-    needs: plan
-    if: needs.plan.outputs.has_builds == 'true' && inputs.validate_only == true
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    permissions:
-      actions: read
-      contents: read
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(needs.plan.outputs.max_parallel) }}
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
-    concurrency:
-      group: validate-${{ matrix.concurrency_group }}
-      cancel-in-progress: false
-    defaults:
-      run:
-        shell: bash
-    env:
-      SOURCE_DIR: ${{ github.workspace }}/openwrt
-      FIRMWARE_PROFILE: ${{ matrix.profile }}
-      SOURCE_COMMIT: ${{ matrix.source_commit }}
-      FINGERPRINT: ${{ matrix.fingerprint }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          artifact-ids: ${{ needs.plan.outputs.plan_artifact_id }}
-          merge-multiple: true
-          path: .state/
-          github-token: ${{ github.token }}
-          run-id: ${{ github.run_id }}
-      - name: Install build dependencies
-        run: bash Scripts/install-dependencies.sh
-      - name: Checkout locked source
-        run: |
-          python3 Scripts/build.py checkout --source "$SOURCE_DIR" --lock ".state/$FIRMWARE_PROFILE.json" \
-            --commit "$SOURCE_COMMIT" --fingerprint "$FINGERPRINT"
-          df -h .
-      - name: Integrate plugins and verify defconfig
-        run: |
-          set -euo pipefail
-          mkdir -p logs
-          python3 Scripts/build.py prepare --source "$SOURCE_DIR" --lock ".state/$FIRMWARE_PROFILE.json" 2>&1 | tee logs/prepare.log
-      - name: Collect validation diagnostics
-        if: always()
-        env:
-          TOOLCHAIN_CACHE_HIT: not-used
-          HOSTPKG_CACHE_HIT: not-used
-        run: |
-          bash Scripts/collect-diagnostics.sh "$SOURCE_DIR" "$GITHUB_WORKSPACE/logs"
-          if [[ -s logs/build-summary.md ]]; then cat logs/build-summary.md >> "$GITHUB_STEP_SUMMARY"; fi
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
-        with:
-          name: validation-${{ matrix.profile }}-${{ github.run_attempt }}
-          path: |
-            logs/
-            .state/${{ matrix.profile }}.json
-          include-hidden-files: true
-          retention-days: ${{ needs.plan.outputs.retention_days }}
-          if-no-files-found: error
-
   publish-plan:
     name: Select successful firmware
     needs: [plan, compile]
@@ -306,8 +242,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.plan.result == 'success' &&
           needs.plan.outputs.has_builds == 'true' &&
-          inputs.validate_only != true &&
-          (github.event_name == 'schedule' || inputs.publish == true) }}
+          inputs.validate_only != true }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

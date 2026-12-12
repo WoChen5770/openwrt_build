@@ -9,9 +9,11 @@ import re
 import subprocess
 
 if __package__:
-    from .build import ROOT, ccache_group, read_toml
+    from .builder.cache import ccache_group
+    from .builder.common import ROOT, read_toml
 else:
-    from build import ROOT, ccache_group, read_toml
+    from builder.cache import ccache_group
+    from builder.common import ROOT, read_toml
 
 
 def timestamp(value):

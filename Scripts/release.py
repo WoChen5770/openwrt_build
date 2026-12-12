@@ -10,9 +10,11 @@ import subprocess
 import tempfile
 
 if __package__:
-    from .build import ROOT, read_toml
+    from .builder.baseline import manifest_contains, manifest_names, parse_manifest
+    from .builder.common import ROOT, read_toml
 else:
-    from build import ROOT, read_toml
+    from builder.baseline import manifest_contains, manifest_names, parse_manifest
+    from builder.common import ROOT, read_toml
 
 BEIJING_TIME = timezone(timedelta(hours=8))
 
@@ -148,6 +150,38 @@ def release_title(profile_id, profile, built_at):
     return name + ' · ' + built.astimezone(BEIJING_TIME).strftime('%Y-%m-%d')
 
 
+def compare_release(repository, profile, policy, assets, current_tag=None, releases=None):
+    manifests = [path for path in assets if path.suffix == '.manifest']
+    if len(manifests) != 1:
+        raise ValueError('Expected one firmware package manifest')
+    current = manifest_names(manifests[0])
+    report = next((path for path in assets if path.name == 'package-audit.json'), None)
+    abis = json.loads(report.read_text()).get('abis', {}) if report else {}
+    missing = {name for name in policy.get('protect', []) if not manifest_contains(current, name, abis.get(name))}
+    if missing:
+        raise ValueError('Protected packages missing before release: ' + ', '.join(sorted(missing)))
+    if releases is None:
+        pages = gh_json('repos/' + repository + '/releases?per_page=100', True)
+        releases = [r for page in pages for r in page]
+    previous = max((r for r in releases if not r['draft'] and not r['prerelease']
+                    and r['tag_name'] != current_tag
+                    and re.fullmatch(re.escape(profile) + r'-r\d+-\d+', r['tag_name'])),
+                   key=lambda r: (r.get('published_at') or '', r['id']), default=None)
+    if not previous:
+        return ''
+    files = [a for a in previous['assets'] if a['name'].endswith('.manifest')]
+    if len(files) != 1:
+        print('Previous release has no unique manifest: ' + previous['tag_name'])
+        return ''
+    endpoint = 'repos/' + repository + '/releases/assets/' + str(files[0]['id'])
+    text = subprocess.check_output(['gh', 'api', '-H', 'Accept: application/octet-stream', endpoint], text=True)
+    old = parse_manifest(text)
+    removed, added = sorted(old - current), sorted(current - old)
+    print('Previous release:', previous['tag_name'], 'removed:', removed, 'added:', added)
+    return (f"\n与 `{previous['tag_name']}` 对比：新增 {len(added)} 项，移除 {len(removed)} 项（按包名，含 ABI 变化）。\n"
+            + ('\n移除：' + '、'.join('`' + name + '`' for name in removed) + '\n' if removed else ''))
+
+
 def publish(directory):
     repository, repo, run = context()
     profile = os.environ['PROFILE']
@@ -165,29 +199,27 @@ def publish(directory):
     notes = (directory / 'release-notes.md').read_text()
     if marker not in notes:
         raise ValueError('Release notes fingerprint does not match build metadata')
-    notes += '\n<details>\n<summary>构建追溯</summary>\n\n'
-    notes += 'CI：[`' + info['ci_commit'][:7] + '`](https://github.com/' + repository + '/commit/' + info['ci_commit'] + ')'
-    notes += ' · [Actions #' + str(run['id']) + '](https://github.com/' + repository + '/actions/runs/' + str(run['id']) + ')。\n\n'
-    notes += '完整构建记录见 `build-info.json`；Release 标签仅用于发布索引。\n\n</details>\n'
     tag = profile + '-r' + str(run['id']) + '-' + attempt
-    existing = subprocess.run(['gh', 'api', 'repos/' + repository + '/releases/tags/' + tag],
-                              capture_output=True, text=True)
-    if existing.returncode == 0:
-        release = json.loads(existing.stdout)
-        if marker not in (release['body'] or ''):
+    releases = [r for page in gh_json('repos/' + repository + '/releases?per_page=100', True) for r in page]
+    existing = next((r for r in releases if r.get('tag_name') == tag), None)
+    if existing is not None:
+        if marker not in (existing.get('body') or ''):
             raise ValueError('Existing release belongs to a different build; refusing replacement')
-        if not release['draft']:
-            remote = {a['name']: a['size'] for a in release['assets']}
+        if not existing['draft']:
+            remote = {a['name']: a['size'] for a in existing['assets']}
             if any(remote.get(p.name) != p.stat().st_size for p in assets):
                 raise ValueError('Published release is incomplete; refusing replacement')
-            print('Already published: ' + release['html_url'])
+            print('Already published: ' + existing['html_url'])
             return
         # Resume only this run's unfinished draft; never replace a published release.
         subprocess.run(['gh', 'release', 'upload', tag, *map(str, assets), '--clobber',
                         '--repo', repository], check=True)
     else:
-        if 'HTTP 404' not in existing.stderr:
-            raise RuntimeError(existing.stderr)
+        notes += compare_release(repository, profile, profiles[profile], assets, current_tag=tag, releases=releases)
+        notes += '\n<details>\n<summary>构建追溯</summary>\n\n'
+        notes += 'CI：[`' + info['ci_commit'][:7] + '`](https://github.com/' + repository + '/commit/' + info['ci_commit'] + ')'
+        notes += ' · [Actions #' + str(run['id']) + '](https://github.com/' + repository + '/actions/runs/' + str(run['id']) + ')。\n\n'
+        notes += '完整构建记录见 `build-info.json`；Release 标签仅用于发布索引。\n\n</details>\n'
         with tempfile.TemporaryDirectory() as temporary:
             notes_file = Path(temporary) / 'notes.md'
             notes_file.write_text(notes)
