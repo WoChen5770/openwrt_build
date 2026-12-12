@@ -7,8 +7,8 @@ branch = "main"
 # 显式列出机型，确保 preserve_upstream 的 PT1500-H01 也集成该主题源码
 profiles = ["7dr7299-mt76", "7dr7299-mtk", "xiaomi-be6500", "tenda-be12-pro", "s20p-mt76", "jdcloud-re-cs-06", "x86-64", "s20p-mtk", "youhua-pt1500-h01"]
 mode = "whole"
-directories = ["packages/luci-theme-maofan"]
-remove = ["luci-theme-maofan"]
+directories = ["packages/luci-theme-maofan", "packages/luci-app-maofan", "packages/maofan-data", "packages/maofan-stun"]
+remove = ["luci-theme-maofan", "luci-app-maofan", "maofan-data", "maofan-stun"]
 
 [luci-theme-shadcn]
 repository = "https://github.com/eamonxg/luci-theme-shadcn.git"

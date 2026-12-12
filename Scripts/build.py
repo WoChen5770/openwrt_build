@@ -183,6 +183,9 @@ PROJECT_CONFIG = {
     # Every image uses Simplified Chinese and the project-wide default theme.
     "LUCI_LANG_zh_Hans": "y",
     "PACKAGE_luci-theme-maofan": "y",
+    "PACKAGE_luci-app-maofan": "y",
+    "PACKAGE_maofan-data": "y",
+    "PACKAGE_maofan-stun": "y",
     # OpenWrt exposes CCACHE only when DEVEL is enabled.
     "DEVEL": "y",
     "CCACHE": "y",

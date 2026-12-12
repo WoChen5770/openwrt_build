@@ -37,7 +37,7 @@
 | 管理账号 | `root` · 默认空密码 |
 | Wi-Fi | 无线机型：`ImmortalWrt` · 密码 `12345678` · 国家代码 `US` · 5GHz 默认 160MHz（设备支持时）；H01 无内置无线 |
 | 组网与漫游 | usteer · 802.11k/v/r |
-| 界面 | [MaoFan](https://github.com/huladabang/luci-theme-maofan)（全机型默认）· 其它机型保留 Vantage / shadcn 可选 · 简体中文 |
+| 界面 | [MaoFan](https://github.com/huladabang/luci-theme-maofan) 主题与仪表盘（全机型默认）· 采集器 / STUN 默认启用 · 其它机型保留 Vantage / shadcn 可选 · 简体中文 |
 | 时区 | Asia/Shanghai |
 
 
