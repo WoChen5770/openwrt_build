@@ -180,6 +180,9 @@ PROJECT_CONFIG = {
     "TARGET_MULTI_PROFILE": "y",
     "TARGET_PER_DEVICE_ROOTFS": "n",
     "TARGET_ROOTFS_INITRAMFS": "n",
+    # Every image uses Simplified Chinese and the project-wide default theme.
+    "LUCI_LANG_zh_Hans": "y",
+    "PACKAGE_luci-theme-maofan": "y",
     # OpenWrt exposes CCACHE only when DEVEL is enabled.
     "DEVEL": "y",
     "CCACHE": "y",
@@ -287,7 +290,8 @@ def defaults(profile_id=None, specs=None, values=None):
         profile = profiles[profile_id]
         source = specs["sources"][profile["source"]]
         values["hostname"] = profile["hostname"]
-        values["language_zh_cn"] = not profile.get("preserve_upstream", False)
+        profile_config = merge_config([serialize_config(PROJECT_CONFIG), (ROOT / profile["config"]).read_text()])
+        values["language_zh_cn"] = profile_config.get("LUCI_LANG_zh_Hans") == "y"
         platform = profile_platform(profile)
         values["theme"] = profile.get("theme", values["theme"])
         values["wireless"] = profile.get("wireless", platform["target"] != "x86")

@@ -27,7 +27,7 @@
 
 > 赵云（构建选项 `jdcloud-re-cs-06`）适配 2G 大分区，使用 LZMA/FIT 内核并保留上游 7 MiB 内核区域与 eMMC 布局，刷入前请确认引导器兼容。
 
-> H01（构建选项 youhua-pt1500-h01）保留上游板级包与设备定义，使用原生 Bootstrap、无内置 Wi-Fi，仍应用项目默认管理地址、主机名与时区。H01 与 H10 镜像不可混刷，recovery.itb 是恢复镜像而非原厂首次刷入包；刷入前请确认板号及 sysupgrade -T 结果。
+> H01（构建选项 youhua-pt1500-h01）保留上游板级包与设备定义，无内置 Wi-Fi，仍应用项目默认管理地址、主机名、时区、简体中文与 MaoFan 主题。H01 与 H10 镜像不可混刷，recovery.itb 是恢复镜像而非原厂首次刷入包；刷入前请确认板号及 sysupgrade -T 结果。
 
 ## 默认设置
 
@@ -37,7 +37,7 @@
 | 管理账号 | `root` · 默认空密码 |
 | Wi-Fi | 无线机型：`ImmortalWrt` · 密码 `12345678` · 国家代码 `US` · 5GHz 默认 160MHz（设备支持时）；H01 无内置无线 |
 | 组网与漫游 | usteer · 802.11k/v/r |
-| 界面 | Vantage（无线机型默认）· Dashboard 可选 · H01 使用原生 Bootstrap · 简体中文（H01 不额外添加语言包） |
+| 界面 | [MaoFan](https://github.com/huladabang/luci-theme-maofan)（全机型默认）· 其它机型保留 Vantage / shadcn 可选 · 简体中文 |
 | 时区 | Asia/Shanghai |
 
 

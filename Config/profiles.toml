@@ -105,4 +105,3 @@ source = "rtl9617c"
 config = "Config/YOUHUA-PT1500-H01.txt"
 preserve_upstream = true
 wireless = false
-theme = "bootstrap"
