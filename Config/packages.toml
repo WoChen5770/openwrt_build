@@ -76,3 +76,11 @@ branch = "main"
 profiles = ["7dr7299-mtk"]
 mode = "nested"
 directories = ["clashoo", "luci-app-clashoo"]
+
+# ddns-go + Vlmcsd（kenzok8 常用合集）
+[small-package]
+repository = "https://github.com/kenzok8/small-package.git"
+branch = "main"
+profiles = ["7dr7299-mtk"]
+mode = "nested"
+directories = ["ddns-go", "luci-app-ddns-go", "vlmcsd", "luci-app-vlmcsd"]
