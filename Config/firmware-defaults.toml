@@ -30,8 +30,13 @@ zonename = "Asia/Shanghai"
 # 管理密码哈希；留空不修改
 root_password_hash = ""
 
-# 仅启用显式列出的启动脚本；保留上游 IPv6、ULA、硬件卸载及监听策略。
-uci_scripts = []
+# 显式启用的项目启动脚本。
+uci_scripts = [
+    "40-net-tune",
+    "90-https-listen",
+    "999-fixed-ula",
+    "999-project-ipv6",
+]
 
 [feature_defaults.maofan]
 theme = "maofan"
