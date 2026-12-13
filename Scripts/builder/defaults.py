@@ -196,11 +196,11 @@ def apply_defaults(tree, values, vendor=False, wireless_defaults=None, wireless=
                 "exit 0\n"
             )
             late_theme.chmod(0o755)
-        ipaddress.IPv4Address(values['lan_ip'])
+        lan_address = str(ipaddress.IPv4Address(values['lan_ip'])) + '/24'
         lan = overlay / '999-project-lan'
         lan.write_text('#!/bin/sh\n[ -f /etc/.project-lan-defaults-pending ] || exit 0\n'
                        '[ "$(uci -q get network.lan.proto)" = static ] || exit 1\n'
-                       'uci set network.lan.ipaddr=' + shell_quote(values['lan_ip']) + ' || exit 1\n'
+                       'uci set network.lan.ipaddr=' + shell_quote(lan_address) + ' || exit 1\n'
                        'uci commit network || exit 1\nrm -f /etc/.project-lan-defaults-pending || exit 1\n')
         lan.chmod(0o755)
     password = values.get("root_password_hash")
