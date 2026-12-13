@@ -8,10 +8,12 @@ branch = "owrt"
 network_tuning = true
 
 [sources.rtl9617c]
+adaptations = ["luci-version"]
 repository = "https://github.com/crysister/rtl9617c-immortalwrt.git"
 branch = "master"
 
 [sources.zwrt]
+adaptations = ["luci-version"]
 repository = "https://github.com/fxfall/ZWRT.git"
 branch = "next"
 # ZTE 目标使用原生 mac80211，非 x86 机型启用 BBR / fq
