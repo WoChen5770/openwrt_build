@@ -53,7 +53,7 @@ baseline_ignore = [
   "trusted-firmware-a-mt7988-tplink-tl-7dr7299-comb",
   "u-boot-mt7988_tplink_tl-7dr7299-v1",
 ]
-features = ["zh-cn", "maofan", "ccache", "roaming", "bbr", "ui", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "proxy", "bpf", "tunnel"]
 
 [profiles.7dr7299-mt76.kernel_config]
 path = "target/linux/mediatek/filogic/config-6.18"
@@ -75,7 +75,7 @@ config = "Config/devices/TPLINK-7DR7299-MTK.config"
 baseline_ignore = ["kmod-mt7992-firmware", "kmod-crypto-hw-safexcel", "trusted-firmware-a-mt7988-ram-comb"]
 # 上游默认 wpad 与闭源 MTK 无线栈冲突，由厂商无线组件接管。
 remove = ["wpad-openssl"]
-features = ["zh-cn", "maofan", "ccache", "ui", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "proxy", "bpf", "tunnel"]
 patches = [
   "Scripts/Patches/padavan-7dr7299-fix-ext-hnat-context.patch",
   "Scripts/Patches/padavan-7dr7299-fix-ext-hnat-9998-context.patch",
@@ -96,7 +96,7 @@ display_name = "Xiaomi BE6500"
 hostname = "XIAOMI-BE6500"
 source = "viking"
 config = "Config/devices/XIAOMI-BE6500.config"
-features = ["zh-cn", "maofan", "ccache", "roaming", "bbr", "ui"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui"]
 
 # 腾达 BE12 Pro
 [profiles.tenda-be12-pro]
@@ -115,7 +115,7 @@ baseline_ignore = [
   "trusted-firmware-a-mt7988-ram-ddr3",
   "trusted-firmware-a-mt7988-ram-ddr4",
 ]
-features = ["zh-cn", "maofan", "ccache", "roaming", "bbr", "ui"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui"]
 
 # S20P 开源版
 [profiles.s20p-mt76]
@@ -135,7 +135,7 @@ baseline_ignore = [
   "trusted-firmware-a-mt7988-ram-ddr3",
   "trusted-firmware-a-mt7988-ram-ddr4",
 ]
-features = ["zh-cn", "maofan", "ccache", "roaming", "bbr", "ui", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "proxy", "bpf", "tunnel"]
 
 # 京东云无线宝赵云
 [profiles.jdcloud-re-cs-06]
@@ -147,7 +147,7 @@ display_name = "JDCloud RE-CS-06"
 hostname = "JDCLOUD-RE-CS-06"
 source = "viking"
 config = "Config/devices/JDCLOUD-RE-CS-06.config"
-features = ["zh-cn", "maofan", "ccache", "roaming", "bbr", "ui", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "proxy", "bpf", "tunnel"]
 patches = ["Scripts/Patches/jdcloud-re-cs-06-emmc-mac-nvmem.patch"]
 
 # x86 软路由
@@ -158,7 +158,7 @@ source = "viking"
 config = "Config/devices/X86.config"
 # 上游 x86 target 误声明了仅支持 ARM 的 cpufreq 默认项。
 baseline_ignore = ["cpufreq"]
-features = ["zh-cn", "maofan", "ccache", "bbr", "ui", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "proxy", "bpf", "tunnel"]
 
 # S20P 闭源版
 [profiles.s20p-mtk]
@@ -181,7 +181,7 @@ baseline_ignore = [
   "trusted-firmware-a-mt7988-ram-ddr3",
   "trusted-firmware-a-mt7988-ram-ddr4",
 ]
-features = ["zh-cn", "maofan", "ccache", "ui", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "ui", "proxy", "bpf", "tunnel"]
 
 # Youhua PT1500-H01 2.5G（保留上游板级默认配置）
 [profiles.youhua-pt1500-h01]
@@ -192,11 +192,16 @@ hostname = "YOUHUA-PT1500-H01"
 source = "rtl9617c"
 config = "Config/devices/YOUHUA-PT1500-H01.config"
 # 代理栈：PassWall（Xray）· daed / honk · EasyTier · AdGuard Home
-features = ["zh-cn", "maofan", "ccache", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "proxy", "bpf", "tunnel"]
 rust_targets = ["aarch64-unknown-linux-musl"]
 # 设备默认提供底层包；管理页是本项目明确要求的补充，不假设 feed 全部默认启用。
 baseline_required = ["omcproxy", "rtl9617c-pon-control", "rtl9617c-pe-offload"]
-protect = ["omcproxy", "rtl9617c-pon-control", "rtl9617c-pe-offload", "luci-app-rtl9617c-pon", "luci-app-rtl9617c-pe"]
+protect = [
+  "omcproxy", "rtl9617c-pon-control", "rtl9617c-pe-offload",
+  "luci-app-rtl9617c-pon", "luci-app-rtl9617c-pe",
+  "luci-app-rtl9617c-qos-v2", "kmod-rtl9617c-fxs",
+  "rtl9617c-fxs-tools", "luci-app-rtl9617c-fxs",
+]
 wireless = false
 
 # ZTE ZXHN G7615 v1
@@ -211,4 +216,4 @@ compression_patches = { lzma = "Scripts/Patches/zwrt-zte-g7615-lzma-kernel.patch
 patches = ["Scripts/Patches/zwrt-mac80211-trace-strscpy.patch"]
 # 代理栈：PassWall（Xray）· daed / honk · EasyTier · AdGuard Home
 # Linux 7.3 + mac80211 backport 下 batman-adv 尚不兼容；该机型不启用 roaming。
-features = ["zh-cn", "maofan", "ccache", "bbr", "ui", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "proxy", "bpf", "tunnel"]
