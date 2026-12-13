@@ -237,13 +237,21 @@ def customize_luci(tree, values, identity):
     flash_files = list((root / "modules/luci-mod-system").rglob("flash.js"))
     if not status_files or not flash_files:
         raise ValueError("LuCI status/upgrade modules are missing")
+    stamp = identity["repository_owner"] + "-" + identity["build_date"]
     for path in status_files:
-        anchor = "(luciversion || '')"
+        legacy = "(luciversion || '')"
+        joined = "[firmware, luciversion.branch].filter(Boolean).join(' / ')"
         content = path.read_text()
-        if content.count(anchor) != 1:
+        if content.count(legacy) == 1 and content.count(joined) == 0:
+            replacement = legacy + " + " + json.dumps(" / " + stamp)
+        elif content.count(joined) == 1 and content.count(legacy) == 0:
+            replacement = (
+                "[firmware, luciversion.branch, " + json.dumps(stamp)
+                + "].filter(Boolean).join(' / ')"
+            )
+        else:
             raise ValueError("LuCI firmware version anchor changed upstream")
-        stamp = " / " + identity["repository_owner"] + "-" + identity["build_date"]
-        path.write_text(content.replace(anchor, anchor + " + " + json.dumps(stamp)))
+        path.write_text(content.replace(legacy if legacy in content else joined, replacement))
     lan_ip = str(ipaddress.IPv4Address(values["lan_ip"]))
     for path in flash_files:
         content, count = re.subn(r"(['\"])192\.168\.\d+\.\d+\1",
