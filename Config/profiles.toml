@@ -11,6 +11,8 @@ network_tuning = true
 adaptations = ["luci-version"]
 repository = "https://github.com/crysister/rtl9617c-immortalwrt.git"
 branch = "master"
+# RTL9617C 机型启用 BBR / fq
+network_tuning = true
 
 [sources.zwrt]
 adaptations = ["luci-version"]
@@ -200,7 +202,7 @@ hostname = "YOUHUA-PT1500-H01"
 source = "rtl9617c"
 config = "Config/devices/YOUHUA-PT1500-H01.config"
 # 代理栈：PassWall（Xray）· daed / honk · EasyTier · AdGuard Home
-features = ["zh-cn", "autocore", "maofan", "ccache", "upnp", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "upnp", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 rust_targets = ["aarch64-unknown-linux-musl"]
 # 设备默认提供底层包；管理页是本项目明确要求的补充，不假设 feed 全部默认启用。
