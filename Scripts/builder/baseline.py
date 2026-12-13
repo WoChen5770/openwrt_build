@@ -147,7 +147,8 @@ def delta(lock, upstream):
     result = lock['config'].copy()
     # Xray-only is a preset for a newly added PassWall, not an instruction to
     # disable an upstream installation's backends.
-    if upstream.get('PACKAGE_luci-app-passwall') in ('y', 'm'):
+    if (upstream.get('PACKAGE_luci-app-passwall') in ('y', 'm')
+            and 'luci-app-passwall' not in lock['profile'].get('replace', [])):
         for key in list(result):
             if key.startswith('PACKAGE_luci-app-passwall_INCLUDE_') and key not in lock['requested_packages']:
                 del result[key]
