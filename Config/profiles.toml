@@ -54,7 +54,7 @@ baseline_ignore = [
   "u-boot-mt7988_tplink_tl-7dr7299-v1",
 ]
 features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "proxy", "bpf", "tunnel"]
-replace = ["luci-app-passwall"]
+replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 
 [profiles.7dr7299-mt76.kernel_config]
 path = "target/linux/mediatek/filogic/config-6.18"
@@ -77,7 +77,7 @@ baseline_ignore = ["kmod-mt7992-firmware", "kmod-crypto-hw-safexcel", "trusted-f
 # 上游默认 wpad 与闭源 MTK 无线栈冲突，由厂商无线组件接管。
 remove = ["wpad-openssl"]
 features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "proxy", "bpf", "tunnel"]
-replace = ["luci-app-passwall"]
+replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 patches = [
   "Scripts/Patches/padavan-7dr7299-fix-ext-hnat-context.patch",
   "Scripts/Patches/padavan-7dr7299-fix-ext-hnat-9998-context.patch",
@@ -138,7 +138,7 @@ baseline_ignore = [
   "trusted-firmware-a-mt7988-ram-ddr4",
 ]
 features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "proxy", "bpf", "tunnel"]
-replace = ["luci-app-passwall"]
+replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 
 # 京东云无线宝赵云
 [profiles.jdcloud-re-cs-06]
@@ -151,7 +151,7 @@ hostname = "JDCLOUD-RE-CS-06"
 source = "viking"
 config = "Config/devices/JDCLOUD-RE-CS-06.config"
 features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "proxy", "bpf", "tunnel"]
-replace = ["luci-app-passwall"]
+replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 patches = ["Scripts/Patches/jdcloud-re-cs-06-emmc-mac-nvmem.patch"]
 
 # x86 软路由
@@ -163,7 +163,7 @@ config = "Config/devices/X86.config"
 # 上游 x86 target 误声明了仅支持 ARM 的 cpufreq 默认项。
 baseline_ignore = ["cpufreq"]
 features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "proxy", "bpf", "tunnel"]
-replace = ["luci-app-passwall"]
+replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 
 # S20P 闭源版
 [profiles.s20p-mtk]
@@ -187,7 +187,7 @@ baseline_ignore = [
   "trusted-firmware-a-mt7988-ram-ddr4",
 ]
 features = ["zh-cn", "autocore", "maofan", "ccache", "ui", "upnp", "proxy", "bpf", "tunnel"]
-replace = ["luci-app-passwall"]
+replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 
 # Youhua PT1500-H01 2.5G（保留上游板级默认配置）
 [profiles.youhua-pt1500-h01]
@@ -199,7 +199,7 @@ source = "rtl9617c"
 config = "Config/devices/YOUHUA-PT1500-H01.config"
 # 代理栈：PassWall（Xray）· daed / honk · EasyTier · AdGuard Home
 features = ["zh-cn", "autocore", "maofan", "ccache", "upnp", "proxy", "bpf", "tunnel"]
-replace = ["luci-app-passwall"]
+replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 rust_targets = ["aarch64-unknown-linux-musl"]
 # 设备默认提供底层包；管理页是本项目明确要求的补充，不假设 feed 全部默认启用。
 baseline_required = ["omcproxy", "rtl9617c-pon-control", "rtl9617c-pe-offload"]
@@ -223,4 +223,4 @@ patches = ["Scripts/Patches/zwrt-mac80211-trace-strscpy.patch"]
 # 代理栈：PassWall（Xray）· daed / honk · EasyTier · AdGuard Home
 # Linux 7.3 + mac80211 backport 下 batman-adv 尚不兼容；该机型不启用 roaming。
 features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "proxy", "bpf", "tunnel"]
-replace = ["luci-app-passwall"]
+replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
