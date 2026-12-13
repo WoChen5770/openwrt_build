@@ -10,18 +10,20 @@
 
 ## 机型
 
-| 机型 | 特性 | 源码 |
-| :--- | :--- | :--- |
-| x86-64 | BBR · BIOS / UEFI / VMDK · PassWall（Xray）· daed / honk · EasyTier · AdGuard Home | [VIKINGYFY/owrt][viking] |
-| TL-7DR7299 · MT76 | 开源无线 · usteer · BBR / fq · PassWall（Xray）· daed / honk · EasyTier · AdGuard Home | [VIKINGYFY/owrt][viking] |
-| TL-7DR7299 · MTK | 闭源无线 · HNAT / WARP · TurboACC / eQoS · PassWall（Xray）· daed / honk · EasyTier · AdGuard Home | [padavanonly/6.6][padavan] |
-| Xiaomi BE6500 | ath12k · PPE · usteer · BBR / fq | [VIKINGYFY/owrt][viking] |
-| Tenda BE12 Pro | MT76 · usteer · BBR / fq | [VIKINGYFY/owrt][viking] |
-| S20P · MT76 | 开源无线 · usteer · BBR / fq · PassWall（Xray）· daed / honk · EasyTier · AdGuard Home | [VIKINGYFY/owrt][viking] |
-| S20P · MTK | 闭源无线 · HNAT / WARP · TurboACC / eQoS · PassWall（Xray）· daed / honk · EasyTier · AdGuard Home | [chasey-dev/25.12][chasey] |
-| JDCloud RE-CS-06 | ath12k · PPE · usteer · BBR / fq · PassWall（Xray）· daed / honk · EasyTier · AdGuard Home · LZMA / FIT | [VIKINGYFY/owrt][viking] |
-| Youhua PT1500-H01 | RTL9617C · 10G PON · 1×2.5G + 3×GE · 无 Wi-Fi · ONU / PE 管理 · PassWall（Xray）· daed / honk · EasyTier · AdGuard Home | [crysister/rtl9617c][rtl] |
-| ZTE ZXHN G7615 v1 | ZX279132 · 10G PON · 1×2.5G + 3×1G · MT7916 Wi-Fi 6 · BBR / fq · LZMA / FIT · PassWall（Xray）· daed / honk · EasyTier · AdGuard Home | [fxfall/ZWRT][zwrt] |
+| 机型 | 特性 | PassWall | daed | honk | EasyTier | AdGuard Home | usteer |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| x86-64<br><sub>[VIKINGYFY/owrt][viking]</sub> | x86-64 · BIOS / UEFI · VMDK · 无 Wi-Fi | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| TL-7DR7299 · MT76<br><sub>[VIKINGYFY/owrt][viking]</sub> | MT7988A · MT7992 Wi-Fi 7（BE7200）· 10G SFP+ · 开源无线 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| TL-7DR7299 · MTK<br><sub>[padavanonly/6.6][padavan]</sub> | MT7988A · MT7992 Wi-Fi 7（BE7200）· 10G SFP+ · 闭源无线 · HNAT / WARP · TurboACC / eQoS | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| Xiaomi BE6500<br><sub>[VIKINGYFY/owrt][viking]</sub> | IPQ5312 · QCA8386 · QCN9274 ath12k 开源无线 · PPE | — | — | — | — | — | ✅ |
+| Tenda BE12 Pro<br><sub>[VIKINGYFY/owrt][viking]</sub> | MT7987A · MT7992 Wi-Fi 7 · 开源无线 | — | — | — | — | — | ✅ |
+| S20P · MT76<br><sub>[VIKINGYFY/owrt][viking]</sub> | MT7986A · 开源无线 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| S20P · MTK<br><sub>[chasey-dev/25.12][chasey]</sub> | MT7986A · 闭源无线 · HNAT / WARP | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| JDCloud RE-CS-06<br><sub>[VIKINGYFY/owrt][viking]</sub> | IPQ5322 · QCA8386 · QCN9274 ath12k 开源无线 · PPE · eMMC · LZMA / FIT | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Youhua PT1500-H01<br><sub>[crysister/rtl9617c][rtl]</sub> | RTL9617C · 10G PON · 1×2.5G + 3×GE · ONU / PE 管理 · 无 Wi-Fi / FXS | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| ZTE ZXHN G7615 v1<br><sub>[fxfall/ZWRT][zwrt]</sub> | ZX279132 · 10G PON · 1×2.5G + 3×1G · MT7916 Wi-Fi 6（当前禁用）· LZMA / FIT | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+
+`✅` 集成 · `—` 未集成。PassWall 机型统一启用 Xray、GeoView 和 Nftables 透明代理。
 
 ## 默认
 
