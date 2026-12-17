@@ -169,6 +169,13 @@ baseline_ignore = ["cpufreq"]
 features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 
+[profiles.x86-64.kernel_config]
+path = "target/linux/x86/64/config-6.18"
+
+# 上游启用 ACPI_EC 后 ACPI_SBS 成为新的可见符号，显式关闭以免 syncconfig 交互提示。
+[profiles.x86-64.kernel_config.options]
+ACPI_SBS = "n"
+
 # S20P 闭源版
 [profiles.s20p-mtk]
 release_warning = "S20P MTK / MT76 不保证直接互刷。HNAT / WARP 与透明代理需验证兼容性。"
