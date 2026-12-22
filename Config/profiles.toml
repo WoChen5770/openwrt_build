@@ -230,7 +230,6 @@ source = "zwrt"
 config = "Config/devices/ZTE-G7615.config"
 kernel_compression = "lzma"
 compression_patches = { lzma = "Scripts/Patches/zwrt-zte-g7615-lzma-kernel.patch", gzip = "" }
-patches = ["Scripts/Patches/zwrt-mac80211-trace-strscpy.patch"]
 # 代理栈：PassWall（Xray）· daed / honk · EasyTier · AdGuard Home
 # Linux 7.3 + mac80211 backport 下 batman-adv 尚不兼容；该机型不启用 roaming。
 features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "proxy", "bpf", "tunnel"]
